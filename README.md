@@ -8,15 +8,15 @@ Companion backend: [hackathon-be-spring](https://github.com/Lapis0875/hackathon-
 
 ## What's included
 
-| Area | Choice |
-| --- | --- |
-| Build | Vite 7, React 19, TypeScript (strict), pnpm |
-| UI | Tailwind v4, shadcn/ui (`button`, `input`, `label`, `card`, `field`, `separator`, `sonner`) |
-| Routing / data | react-router v7 (`createBrowserRouter`), TanStack Query v5 |
-| API client | `openapi-typescript` + `openapi-fetch`: types are generated from the backend's `/v3/api-docs`, so every request/response is typed |
-| Forms | react-hook-form + zod |
-| Mocking / tests | MSW v2 (shared by `pnpm dev:mock` and tests), Vitest 4 + Testing Library |
-| Lint / format | ESLint, Prettier |
+| Area            | Choice                                                                                                                            |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Build           | Vite 7, React 19, TypeScript (strict), pnpm                                                                                       |
+| UI              | Tailwind v4, shadcn/ui (`button`, `input`, `label`, `card`, `field`, `separator`, `sonner`)                                       |
+| Routing / data  | react-router v7 (`createBrowserRouter`), TanStack Query v5                                                                        |
+| API client      | `openapi-typescript` + `openapi-fetch`: types are generated from the backend's `/v3/api-docs`, so every request/response is typed |
+| Forms           | react-hook-form + zod                                                                                                             |
+| Mocking / tests | MSW v2 (shared by `pnpm dev:mock` and tests), Vitest 4 + Testing Library                                                          |
+| Lint / format   | ESLint, Prettier                                                                                                                  |
 
 Auth model: access token only, stored in `localStorage["accessToken"]`; any 401 clears it and redirects to `/login`. No refresh token.
 
@@ -38,8 +38,8 @@ Checks: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`.
 
 Copy `.env.example` to `.env` (git-ignored).
 
-| Variable | Default | Notes |
-| --- | --- | --- |
+| Variable        | Default | Notes                                                                |
+| --------------- | ------- | -------------------------------------------------------------------- |
 | `VITE_USE_MOCK` | `false` | `true` makes MSW intercept `/api/*`. `pnpm dev:mock` sets it for you |
 
 ## Project layout
@@ -57,6 +57,16 @@ src/
   test/                Vitest setup and render helper
 openapi.json           snapshot of the backend spec used by `pnpm gen:api:local`
 ```
+
+## Reference pack
+
+`docs/refs/` holds Context7 snapshots of the official docs for every library above (React, Vite, Tailwind, shadcn/ui, React Router, TanStack Query, openapi-fetch, React Hook Form, Zod, Vitest, Testing Library, MSW, ESLint, Prettier, …). Start from [`docs/refs/INDEX.md`](docs/refs/INDEX.md); it lists each topic with its docs version, the project version, and the pinned Context7 ID.
+
+It also covers libraries that are not dependencies yet but common in hackathon features: CSV and spreadsheets in the browser (Papa Parse, SheetJS), tables and large lists (TanStack Table with shadcn's data table, TanStack Virtual), dashboards and form inputs (shadcn charts with Recharts, date-fns, shadcn date picker with React DayPicker, Zustand), and end-to-end tests (Playwright). Their `INDEX.md` rows say "Not a dependency yet" and list the npm version to install.
+
+Dependencies are pinned to exact versions that have a Context7 snapshot, so the docs match the code. Libraries without a snapshot for their major (Tailwind v4, Radix, React Hook Form, `@hookform/resolvers` v7, openapi-fetch/openapi-typescript) use docs from the library's default branch; `INDEX.md` marks them.
+
+Refresh or extend: edit `docs/refs/manifest.json`, then run `node scripts/fetch-refs.mjs` (`--force` to refetch, `--only <text>` to filter). Requires Node ≥ 22.13 and `npx ctx7 login` (or `CONTEXT7_API_KEY`); each entry costs one Context7 API call.
 
 ## Extending
 

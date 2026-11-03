@@ -11,6 +11,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // The backend's CORS allows only http://localhost:5173 and the proxy forwards the
+    // browser's Origin, so a silent fallback to another port would 403 every /api call.
+    strictPort: true,
     proxy: {
       '/api': { target: 'http://localhost:8080', changeOrigin: true },
     },
