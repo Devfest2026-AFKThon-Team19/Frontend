@@ -1,11 +1,20 @@
 import createClient, { type Middleware } from 'openapi-fetch'
-import type { components, paths } from './schema'
+import type { paths } from './schema'
+import type {
+  LoginRequest,
+  ProblemDetail,
+  SignupRequest,
+  TokenResponse,
+  UserResponse,
+} from './types'
 
-export type ProblemDetail = components['schemas']['ProblemDetail']
-export type UserResponse = components['schemas']['UserResponse']
-export type TokenResponse = components['schemas']['TokenResponse']
-export type SignupRequest = components['schemas']['SignupRequest']
-export type LoginRequest = components['schemas']['LoginRequest']
+export type {
+  LoginRequest,
+  ProblemDetail,
+  SignupRequest,
+  TokenResponse,
+  UserResponse,
+} from './types'
 
 export const TOKEN_KEY = 'accessToken'
 
@@ -15,26 +24,128 @@ export const token = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 }
 
+// Supports both same-origin proxy (default) and cross-origin BE deployment via VITE_API_BASE_URL.
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? window.location.origin
+
+const DEFAULT_TIMEOUT_MS = 65_000
+
 const auth: Middleware = {
   onRequest({ request }) {
     const t = token.get()
     if (t) request.headers.set('Authorization', `Bearer ${t}`)
     return request
   },
-  onResponse({ request, response }) {
-    // 401 on anything except login → token is gone/expired: clear + go to /login.
-    if (response.status === 401 && !request.url.endsWith('/api/auth/login')) {
+  onResponse({ response }) {
+    if (response.status === 401) {
       token.clear()
-      window.location.assign('/login')
     }
     return response
   },
 }
 
-// Same-origin '/api/...' (Vite dev proxy forwards to http://localhost:8080). The explicit origin
-// instead of '' is only so Node's fetch (Vitest) accepts the URL; in the browser it is identical.
-export const api = createClient<paths>({ baseUrl: window.location.origin })
+export const api = createClient<paths>({ baseUrl: API_BASE_URL })
 api.use(auth)
+
+let guestTokenPromise: Promise<string> | null = null
+
+async function parseProblem(response: Response): Promise<ProblemDetail> {
+  try {
+    const data = (await response.json()) as ProblemDetail
+    if (data && typeof data === 'object') {
+      return { status: response.status, ...data }
+    }
+  } catch {
+    // Non-JSON error body (e.g. proxy or 5xx HTML)
+  }
+  return {
+    status: response.status,
+    title: response.statusText || undefined,
+  }
+}
+
+export async function issueGuestToken(): Promise<string> {
+  if (!guestTokenPromise) {
+    guestTokenPromise = (async () => {
+      const response = await fetch(`${API_BASE_URL}/api/auth/guest`, {
+        method: 'POST',
+      })
+      if (!response.ok) {
+        throw await parseProblem(response)
+      }
+      const data = (await response.json()) as TokenResponse
+      token.set(data.accessToken)
+      return data.accessToken
+    })().finally(() => {
+      guestTokenPromise = null
+    })
+  }
+  return guestTokenPromise
+}
+
+export async function ensureGuestToken(): Promise<string> {
+  const existing = token.get()
+  if (existing) return existing
+  return issueGuestToken()
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<Response> {
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...init, signal: controller.signal })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw {
+        status: 502,
+        title: 'AI service unavailable',
+        detail: '요청 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.',
+        reason: 'TIMEOUT',
+      } satisfies ProblemDetail
+    }
+    throw {
+      title: 'Network error',
+      detail: '서버와 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+    } satisfies ProblemDetail
+  } finally {
+    window.clearTimeout(timer)
+  }
+}
+
+export async function requestJson<T>(
+  path: string,
+  init: RequestInit & { timeoutMs?: number } = {},
+): Promise<T> {
+  const { timeoutMs = DEFAULT_TIMEOUT_MS, headers: initHeaders, ...rest } = init
+
+  const send = async (bearerToken: string) => {
+    const headers = new Headers(initHeaders)
+    headers.set('Authorization', `Bearer ${bearerToken}`)
+    if (rest.body && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json')
+    }
+    return fetchWithTimeout(`${API_BASE_URL}${path}`, { ...rest, headers }, timeoutMs)
+  }
+
+  let currentToken = await ensureGuestToken()
+  let response = await send(currentToken)
+
+  // On 401: clear stale token, issue a new guest token, and retry once.
+  if (response.status === 401) {
+    token.clear()
+    currentToken = await issueGuestToken()
+    response = await send(currentToken)
+  }
+
+  if (!response.ok) {
+    throw await parseProblem(response)
+  }
+
+  return (await response.json()) as T
+}
 
 /** Human-readable message from a ProblemDetail (or a fallback). */
 export function problemMessage(
@@ -42,7 +153,8 @@ export function problemMessage(
   fallback = '요청에 실패했습니다',
 ): string {
   if (!problem) return fallback
-  if (problem.errors?.length)
+  if (problem.errors?.length) {
     return problem.errors.map((e) => `${e.field}: ${e.message}`).join('\n')
+  }
   return problem.detail ?? problem.title ?? fallback
 }
