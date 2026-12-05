@@ -1,6 +1,10 @@
-import { screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it } from 'vitest'
+import { LoginPage } from '@/auth/LoginPage'
+import { ProtectedRoute } from '@/auth/ProtectedRoute'
 import { resetMockDb } from '@/mocks/handlers'
 import { renderApp } from '@/test/render'
 
@@ -21,7 +25,7 @@ describe('LoginPage', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/'))
     expect(localStorage.getItem('accessToken')).toMatch(/^[\w-]+\.[\w-]+\.mock$/)
-    expect(await screen.findByTestId('me-email')).toHaveTextContent(user.email)
+    expect(await screen.findByRole('button', { name: '예시로 체험하기' })).toBeInTheDocument()
   })
 
   it('shows the server detail on 401', async () => {
@@ -47,7 +51,23 @@ describe('SignupPage', () => {
 
 describe('ProtectedRoute', () => {
   it('redirects to /login without a token', async () => {
-    const router = renderApp('/')
+    const router = createMemoryRouter(
+      [
+        { path: '/login', Component: LoginPage },
+        {
+          Component: ProtectedRoute,
+          children: [{ path: '/protected', element: <div>보호된 페이지</div> }],
+        },
+      ],
+      { initialEntries: ['/protected'] },
+    )
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    )
+
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
     expect(screen.getByRole('button', { name: '로그인' })).toBeInTheDocument()
   })
