@@ -1,12 +1,6 @@
 import createClient, { type Middleware } from 'openapi-fetch'
 import type { paths } from './schema'
-import type {
-  LoginRequest,
-  ProblemDetail,
-  SignupRequest,
-  TokenResponse,
-  UserResponse,
-} from './types'
+import type { ProblemDetail, TokenResponse } from './types'
 
 export type {
   LoginRequest,
@@ -25,7 +19,8 @@ export const token = {
 }
 
 // Supports both same-origin proxy (default) and cross-origin BE deployment via VITE_API_BASE_URL.
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? window.location.origin
+const rawBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim()
+export const API_BASE_URL = rawBaseUrl ? rawBaseUrl.replace(/\/+$/, '') : window.location.origin
 
 const DEFAULT_TIMEOUT_MS = 65_000
 

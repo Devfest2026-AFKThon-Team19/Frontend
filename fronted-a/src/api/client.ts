@@ -1,12 +1,6 @@
 import createClient, { type Middleware } from 'openapi-fetch'
 import type { paths } from './schema'
-import type {
-  LoginRequest,
-  ProblemDetail,
-  SignupRequest,
-  TokenResponse,
-  UserResponse,
-} from './types'
+import type { ProblemDetail, TokenResponse } from './types'
 
 export type {
   LoginRequest,

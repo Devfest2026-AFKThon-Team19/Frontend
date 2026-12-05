@@ -24,6 +24,6 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     // Node 25+ ships its own (empty) globalThis.localStorage which shadows jsdom's.
-    execArgv: ['--no-webstorage'],
+    execArgv: Number(process.versions.node.split('.')[0]) >= 25 ? ['--no-webstorage'] : [],
   },
 })
